@@ -1,0 +1,73 @@
+name: Build Android AAB for Google Play
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-aab:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Capacitor & AdMob
+        run: npm install
+
+      - name: Add Android Platform
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Configure AdMob in AndroidManifest
+        run: |
+          sed -i 's|</application>|<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-8205022131750849~4460426976"/></application>|' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Generate Release Keystore
+        run: |
+          keytool -genkey -v -keystore android/app/release-key.keystore -alias taburet_key -keyalg RSA -keysize 2048 -validity 10000 -storepass taburet2026 -keypass taburet2026 -dname "CN=TaburetMan, OU=GameDev, O=TaburetStudio, L=Oskemen, S=VKO, C=KZ"
+
+      - name: Configure Signing in build.gradle
+        run: |
+          cat << 'EOF' >> android/app/build.gradle
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("release-key.keystore")
+                      storePassword "taburet2026"
+                      keyAlias "taburet_key"
+                      keyPassword "taburet2026"
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+          }
+          EOF
+
+      - name: Build Signed Release AAB
+        working-directory: android
+        run: ./gradlew bundleRelease
+
+      - name: Upload Signed AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: taburet-runner-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
