@@ -1,0 +1,14 @@
+{
+  "name": "taburet-runner",
+  "version": "1.0.0",
+  "description": "Табурет-Раннер: Побег из деревни",
+  "scripts": {
+    "build": "echo 'Static build ready'"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^6.0.0",
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  }
+}
